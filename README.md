@@ -1,5 +1,7 @@
 starting from 4.2 prod, SR forces KCP. i dont feel like adjusting my PS so i made this instead.
 
+compiled with zig 0.17.0, feel free to compile the lib yourself
+
 ```
 python shim.py --help
 usage: shim.py [-h] [--listen HOST:PORT] [--target HOST:PORT]

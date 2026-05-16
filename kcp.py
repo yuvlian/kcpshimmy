@@ -1,88 +1,117 @@
 import ctypes
+import os
+import platform
 from typing import Callable
 
-try:
-    ikcp = ctypes.CDLL("./ikcp.dll")
-except Exception as e:
-    print(f"failed to load ikcp.dll: {e}")
-    ikcp = None
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+LIB_DIR = os.path.join(BASE_DIR, "lib")
 
-if ikcp:
-    IUINT32 = ctypes.c_uint32
-    IINT32 = ctypes.c_int32
 
-    OUTPUT_CALLBACK = ctypes.CFUNCTYPE(
-        ctypes.c_int,
-        ctypes.POINTER(ctypes.c_char),
-        ctypes.c_int,
-        ctypes.c_void_p,
-        ctypes.c_void_p,
-    )
+def get_lib_filename() -> str:
+    system = platform.system().lower()
+    machine = platform.machine().lower()
 
-    ikcp.ikcp_create.argtypes = [IUINT32, IUINT32, ctypes.c_void_p]
-    ikcp.ikcp_create.restype = ctypes.c_void_p
+    if machine in ("amd64", "x86_64"):
+        arch = "x64"
+    elif machine in ("arm64", "aarch64"):
+        arch = "arm64"
+    else:
+        raise RuntimeError(f"unsupported arch: {machine}")
 
-    ikcp.ikcp_release.argtypes = [ctypes.c_void_p]
+    if system == "windows":
+        return f"ikcp_windows_{arch}.dll"
+    elif system == "linux":
+        return f"libikcp_linux_{arch}.so"
+    elif system == "darwin":
+        return f"libikcp_macos_{arch}.dylib"
+    else:
+        raise RuntimeError(f"unsupported os: {system}")
 
-    ikcp.ikcp_setoutput.argtypes = [ctypes.c_void_p, OUTPUT_CALLBACK]
 
-    ikcp.ikcp_recv.argtypes = [
-        ctypes.c_void_p,
-        ctypes.POINTER(ctypes.c_char),
-        ctypes.c_int,
-    ]
-    ikcp.ikcp_recv.restype = ctypes.c_int
+def load_ikcp() -> ctypes.CDLL:
+    try:
+        lib_name = get_lib_filename()
+        lib_path = os.path.join(LIB_DIR, lib_name)
+        dll = ctypes.CDLL(lib_path)
+        print(f"successfully loaded {lib_path}")
+        return dll
+    except Exception as e:
+        raise RuntimeError(f"failed to load ikcp: {e}")
 
-    ikcp.ikcp_send.argtypes = [
-        ctypes.c_void_p,
-        ctypes.POINTER(ctypes.c_char),
-        ctypes.c_int,
-    ]
-    ikcp.ikcp_send.restype = ctypes.c_int
 
-    ikcp.ikcp_update.argtypes = [ctypes.c_void_p, IUINT32]
+IKCP = load_ikcp()
+IUINT32 = ctypes.c_uint32
+IINT32 = ctypes.c_int32
 
-    ikcp.ikcp_check.argtypes = [ctypes.c_void_p, IUINT32]
-    ikcp.ikcp_check.restype = IUINT32
+OUTPUT_CALLBACK = ctypes.CFUNCTYPE(
+    ctypes.c_int,
+    ctypes.POINTER(ctypes.c_char),
+    ctypes.c_int,
+    ctypes.c_void_p,
+    ctypes.c_void_p,
+)
 
-    ikcp.ikcp_input.argtypes = [
-        ctypes.c_void_p,
-        ctypes.POINTER(ctypes.c_char),
-        ctypes.c_long,
-    ]
-    ikcp.ikcp_input.restype = ctypes.c_int
+IKCP.ikcp_create.argtypes = [IUINT32, IUINT32, ctypes.c_void_p]
+IKCP.ikcp_create.restype = ctypes.c_void_p
 
-    ikcp.ikcp_setmtu.argtypes = [ctypes.c_void_p, ctypes.c_int]
-    ikcp.ikcp_setmtu.restype = ctypes.c_int
+IKCP.ikcp_release.argtypes = [ctypes.c_void_p]
 
-    ikcp.ikcp_wndsize.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int]
-    ikcp.ikcp_wndsize.restype = ctypes.c_int
+IKCP.ikcp_setoutput.argtypes = [ctypes.c_void_p, OUTPUT_CALLBACK]
 
-    ikcp.ikcp_nodelay.argtypes = [
-        ctypes.c_void_p,
-        ctypes.c_int,
-        ctypes.c_int,
-        ctypes.c_int,
-        ctypes.c_int,
-    ]
-    ikcp.ikcp_nodelay.restype = ctypes.c_int
+IKCP.ikcp_recv.argtypes = [
+    ctypes.c_void_p,
+    ctypes.POINTER(ctypes.c_char),
+    ctypes.c_int,
+]
+IKCP.ikcp_recv.restype = ctypes.c_int
 
-    ikcp.ikcp_peeksize.argtypes = [ctypes.c_void_p]
-    ikcp.ikcp_peeksize.restype = ctypes.c_int
+IKCP.ikcp_send.argtypes = [
+    ctypes.c_void_p,
+    ctypes.POINTER(ctypes.c_char),
+    ctypes.c_int,
+]
+IKCP.ikcp_send.restype = ctypes.c_int
+
+IKCP.ikcp_update.argtypes = [ctypes.c_void_p, IUINT32]
+
+IKCP.ikcp_check.argtypes = [ctypes.c_void_p, IUINT32]
+IKCP.ikcp_check.restype = IUINT32
+
+IKCP.ikcp_input.argtypes = [
+    ctypes.c_void_p,
+    ctypes.POINTER(ctypes.c_char),
+    ctypes.c_long,
+]
+IKCP.ikcp_input.restype = ctypes.c_int
+
+IKCP.ikcp_setmtu.argtypes = [ctypes.c_void_p, ctypes.c_int]
+IKCP.ikcp_setmtu.restype = ctypes.c_int
+
+IKCP.ikcp_wndsize.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int]
+IKCP.ikcp_wndsize.restype = ctypes.c_int
+
+IKCP.ikcp_nodelay.argtypes = [
+    ctypes.c_void_p,
+    ctypes.c_int,
+    ctypes.c_int,
+    ctypes.c_int,
+    ctypes.c_int,
+]
+IKCP.ikcp_nodelay.restype = ctypes.c_int
+
+IKCP.ikcp_peeksize.argtypes = [ctypes.c_void_p]
+IKCP.ikcp_peeksize.restype = ctypes.c_int
 
 
 class Kcp:
     def __init__(self, session_id: int, output: Callable[[bytes], None]):
-        if not ikcp:
-            raise RuntimeError("ikcp.dll not loaded")
-
         self.conv = session_id >> 32
         self.token = session_id & 0xFFFFFFFF
         self.output_func = output
 
         self._callback = OUTPUT_CALLBACK(self._output_wrapper)
-        self._kcp = ikcp.ikcp_create(self.conv, self.token, None)
-        ikcp.ikcp_setoutput(self._kcp, self._callback)
+        self._kcp = IKCP.ikcp_create(self.conv, self.token, None)
+        IKCP.ikcp_setoutput(self._kcp, self._callback)
 
         self._recv_buffer = ctypes.create_string_buffer(65536)
 
@@ -92,35 +121,35 @@ class Kcp:
         return 0
 
     def input(self, data: bytes):
-        ikcp.ikcp_input(self._kcp, data, len(data))
+        IKCP.ikcp_input(self._kcp, data, len(data))
 
     def recv(self) -> bytes | None:
-        peeksize = ikcp.ikcp_peeksize(self._kcp)
+        peeksize = IKCP.ikcp_peeksize(self._kcp)
         if peeksize < 0:
             return None
 
-        n = ikcp.ikcp_recv(self._kcp, self._recv_buffer, len(self._recv_buffer))
+        n = IKCP.ikcp_recv(self._kcp, self._recv_buffer, len(self._recv_buffer))
         if n > 0:
             return self._recv_buffer.raw[:n]
         return None
 
     def send(self, data: bytes):
-        ikcp.ikcp_send(self._kcp, data, len(data))
+        IKCP.ikcp_send(self._kcp, data, len(data))
 
     def update(self, current: int):
-        ikcp.ikcp_update(self._kcp, current)
+        IKCP.ikcp_update(self._kcp, current)
 
     def check(self, current: int) -> int:
-        return ikcp.ikcp_check(self._kcp, current)
+        return IKCP.ikcp_check(self._kcp, current)
 
     def set_mtu(self, mtu: int):
-        ikcp.ikcp_setmtu(self._kcp, mtu)
+        IKCP.ikcp_setmtu(self._kcp, mtu)
 
     def set_nodelay(self, nodelay: int, interval: int, resend: int, nc: int):
-        ikcp.ikcp_nodelay(self._kcp, nodelay, interval, resend, nc)
+        IKCP.ikcp_nodelay(self._kcp, nodelay, interval, resend, nc)
 
     def set_wndsize(self, sndwnd: int, rcvwnd: int):
-        ikcp.ikcp_wndsize(self._kcp, sndwnd, rcvwnd)
+        IKCP.ikcp_wndsize(self._kcp, sndwnd, rcvwnd)
 
     @property
     def state(self):
@@ -130,5 +159,5 @@ class Kcp:
 
     def __del__(self):
         if hasattr(self, "_kcp") and self._kcp:
-            ikcp.ikcp_release(self._kcp)
+            IKCP.ikcp_release(self._kcp)
             self._kcp = None
